@@ -22,9 +22,9 @@ const PROVIDERS = [
   },
 ];
 
-export async function lookupExitIp(proxy) {
+export async function lookupExitIp(proxy, { timeout = 15000 } = {}) {
   const { request } = require('playwright');
-  const ctx = await request.newContext({ proxy: proxy || undefined, timeout: 15000, ignoreHTTPSErrors: false });
+  const ctx = await request.newContext({ proxy: proxy || undefined, timeout, ignoreHTTPSErrors: false });
   let lastErr;
   try {
     for (const p of PROVIDERS) {

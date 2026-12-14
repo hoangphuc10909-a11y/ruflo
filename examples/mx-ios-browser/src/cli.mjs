@@ -7,9 +7,12 @@
  *   node src/cli.mjs audit  <name> [--engine ...]
  *   node src/cli.mjs list
  *   node src/cli.mjs show   <name>
+ *   node src/cli.mjs check-proxy [file.txt]     (no file = check every profile's proxy)
+ *   node src/cli.mjs import <file.txt> [--prefix acc]
  */
 import { parseArgs } from 'node:util';
-import { createProfile, listProfiles, loadProfile, parseProxy, saveProfile, applyIpGeo, MX } from './profile.mjs';
+import { createProfile, listProfiles, loadProfile, saveProfile, applyIpGeo, MX } from './profile.mjs';
+import { checkProxies, formatResult, importProxies, normalizeProxyLine, readProxyFile } from './proxies.mjs';
 import { launchProfile } from './engine.mjs';
 import { lookupExitIp } from './geo.mjs';
 import { runAudit } from './audit.mjs';
@@ -29,7 +32,18 @@ const HELP = `mxios — trình duyệt giả lập iPhone tại Mexico
                         có thể hỏng site có CSP chặt) | off
   audit <tên>   Kiểm tra rò rỉ vân tay (headless)
   list          Liệt kê profile
-  show <tên>    Xem chi tiết profile (ẩn mật khẩu proxy)`;
+  show <tên>    Xem chi tiết profile (ẩn mật khẩu proxy)
+  check-proxy [file.txt]
+                Kiểm tra proxy sống/chết, tốc độ, IP, thành phố.
+                Không truyền file = kiểm tra proxy của mọi profile.
+  import <file.txt>
+                Mỗi proxy Mexico còn sống -> 1 profile mới (acc01, acc02...).
+                Bỏ qua proxy chết, proxy ngoài Mexico, proxy đã gán.
+      --prefix P        tiền tố tên profile (mặc định: acc)
+
+  Định dạng proxy (mỗi dòng 1 proxy, # là ghi chú):
+      host:port   host:port:user:pass   user:pass@host:port
+      http://user:pass@host:port   socks5://host:port`;
 
 const { values: v, positionals } = parseArgs({
   allowPositionals: true,
@@ -37,7 +51,7 @@ const { values: v, positionals } = parseArgs({
     proxy: { type: 'string' }, device: { type: 'string' }, city: { type: 'string' },
     engine: { type: 'string', default: 'webkit' }, url: { type: 'string' },
     'no-geo-sync': { type: 'boolean', default: false }, 'allow-non-mx': { type: 'boolean', default: false },
-    workers: { type: 'string' }, json: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false },
+    workers: { type: 'string' }, prefix: { type: 'string', default: 'acc' }, json: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false },
   },
 });
 const [cmd, name] = positionals;
@@ -51,8 +65,16 @@ async function syncGeo(profile) {
     return;
   }
   if (v['no-geo-sync']) return;
-  const ip = await lookupExitIp(profile.proxy);
-  console.log(`🌐 IP proxy: ${ip.ip} — ${ip.city}, ${ip.region}, ${ip.country} (${ip.timezone})`);
+  const t0 = Date.now();
+  let ip;
+  try {
+    ip = await lookupExitIp(profile.proxy);
+  } catch (e) {
+    throw new Error(`Proxy của "${profile.name}" không phản hồi (chết, sai mật khẩu hoặc hết hạn).\n   Đổi proxy: node src/cli.mjs open ${profile.name} --proxy "host:port:user:pass"\n   Chi tiết: ${e.message.split('\n')[0]}`);
+  }
+  const ms = Date.now() - t0;
+  console.log(`🌐 IP proxy: ${ip.ip} — ${ip.city}, ${ip.region}, ${ip.country} (${ip.timezone}) — ${ms}ms`);
+  if (ms > 5000) console.warn('⚠  Proxy chậm (>5s), web có thể load lâu.');
   if (ip.countryCode !== 'MX' && !v['allow-non-mx']) {
     throw new Error(`IP proxy đang ở ${ip.country}, không phải Mexico. Đổi proxy hoặc dùng --allow-non-mx.`);
   }
@@ -65,10 +87,10 @@ async function syncGeo(profile) {
 function getOrCreate(n) {
   let p = loadProfile(n);
   if (!p) {
-    p = createProfile(n, { proxy: parseProxy(v.proxy), device: v.device, city: v.city });
+    p = createProfile(n, { proxy: normalizeProxyLine(v.proxy), device: v.device, city: v.city });
     console.log(`✨ Đã tạo profile "${n}": ${p.device}, Safari ${p.safariVersion}, ${p.city}`);
   } else if (v.proxy) {
-    p.proxy = parseProxy(v.proxy);
+    p.proxy = normalizeProxyLine(v.proxy);
   }
   if (v.workers) {
     if (!['blob', 'all', 'off'].includes(v.workers)) throw new Error('--workers phải là blob | all | off');
@@ -86,10 +108,39 @@ async function main() {
     for (const p of all) console.log(`${p.name.padEnd(20)} ${p.device.padEnd(18)} ${p.city.padEnd(18)} ${p.timezoneId.padEnd(20)} proxy:${p.proxy ? 'có' : 'KHÔNG'}`);
     return;
   }
+  if (cmd === 'check-proxy') {
+    if (name) {
+      const list = readProxyFile(name);
+      console.log(`🔎 Kiểm tra ${list.length} proxy...`);
+      const res = await checkProxies(list, { onResult: (r) => console.log(formatResult(r)) });
+      const alive = res.filter((r) => r.ok);
+      console.log(`\nSống: ${alive.length}/${res.length} — IP Mexico: ${alive.filter((r) => r.isMX).length}`);
+    } else {
+      const profs = listProfiles().filter((p) => p.proxy);
+      if (!profs.length) { console.log('(không có profile nào có proxy)'); return; }
+      console.log(`🔎 Kiểm tra proxy của ${profs.length} profile...`);
+      const res = await checkProxies(profs.map((p) => p.proxy));
+      res.forEach((r, i) => console.log(formatResult(r, profs[i].name)));
+      const bad = res.filter((r) => !r.ok || !r.isMX).length;
+      console.log(`\n${res.length - bad}/${res.length} profile sẵn sàng${bad ? ` — ${bad} cần đổi proxy` : ''}`);
+    }
+    return;
+  }
+  if (cmd === 'import') {
+    if (!name) throw new Error('Thiếu file proxy. Ví dụ: node src/cli.mjs import proxies.txt');
+    const { created, skipped } = await importProxies(readProxyFile(name), {
+      prefix: v.prefix, allowNonMx: v['allow-non-mx'], device: v.device, city: v.city,
+    });
+    console.log('');
+    for (const { profile: p } of created) console.log(`✨ ${p.name.padEnd(10)} ${p.device.padEnd(18)} ${p.city}`);
+    console.log(`\nĐã tạo ${created.length} profile, bỏ qua ${skipped.length} proxy (chết hoặc ngoài Mexico).`);
+    if (created.length) console.log(`Mở: node src/cli.mjs open ${created[0].profile.name}`);
+    return;
+  }
   if (!name) throw new Error('Thiếu tên profile. Xem --help');
 
   if (cmd === 'create') {
-    const p = createProfile(name, { proxy: parseProxy(v.proxy), device: v.device, city: v.city });
+    const p = createProfile(name, { proxy: normalizeProxyLine(v.proxy), device: v.device, city: v.city });
     console.log(JSON.stringify(redact(p), null, 2));
   } else if (cmd === 'show') {
     const p = loadProfile(name);
