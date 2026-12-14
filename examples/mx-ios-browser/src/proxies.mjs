@@ -20,7 +20,7 @@ export function normalizeProxyLine(line) {
     .replace(/@+$/, '')
     .trim();
   if (!s || s.startsWith('#')) return null;
-  const hostPort = /^[a-z0-9.-]+:\d{2,5}$/i;
+  const hostPort = /^[a-z0-9.-]+:\d{1,5}$/i;
   const at = s.indexOf('@');
   if (at > 0 && !/^[a-z0-9]+:\/\//i.test(s)) {
     // Host-first: "host:port@user@pass" or "host:port@user:pass"
