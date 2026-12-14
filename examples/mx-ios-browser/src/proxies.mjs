@@ -13,7 +13,12 @@ import { lookupExitIp } from './geo.mjs';
  *   user:pass@host:port       http://user:pass@host:port   socks5://host:port
  */
 export function normalizeProxyLine(line) {
-  const s = line.trim();
+  // Tolerate copy-paste junk: list bullets, markdown links, stray "@" at the end.
+  const s = line.trim()
+    .replace(/^[*\-•]\s+/, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/@+$/, '')
+    .trim();
   if (!s || s.startsWith('#')) return null;
   if (/^[a-z0-9]+:\/\//i.test(s) || s.includes('@')) return parseProxy(s);
   const parts = s.split(':');
