@@ -20,6 +20,20 @@ export function normalizeProxyLine(line) {
     .replace(/@+$/, '')
     .trim();
   if (!s || s.startsWith('#')) return null;
+  const hostPort = /^[a-z0-9.-]+:\d{2,5}$/i;
+  const at = s.indexOf('@');
+  if (at > 0 && !/^[a-z0-9]+:\/\//i.test(s)) {
+    // Host-first: "host:port@user@pass" or "host:port@user:pass"
+    const head = s.slice(0, at);
+    const rest = s.slice(at + 1);
+    if (hostPort.test(head) && !hostPort.test(s.slice(s.lastIndexOf('@') + 1))) {
+      const sep = rest.includes('@') ? rest.indexOf('@') : rest.indexOf(':');
+      if (sep <= 0) throw new Error(`Thiếu mật khẩu: ${head}@...`);
+      const user = rest.slice(0, sep);
+      const pass = rest.slice(sep + 1);
+      return parseProxy(`http://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${head}`);
+    }
+  }
   if (/^[a-z0-9]+:\/\//i.test(s) || s.includes('@')) return parseProxy(s);
   const parts = s.split(':');
   if (parts.length === 2) return parseProxy(`http://${parts[0]}:${parts[1]}`);

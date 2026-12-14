@@ -1,2 +1,4 @@
 node_modules/
 profiles/
+proxies.txt
+*.proxies.txt

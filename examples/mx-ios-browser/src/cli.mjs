@@ -10,6 +10,7 @@
  *   node src/cli.mjs check-proxy [file.txt]     (no file = check every profile's proxy)
  *   node src/cli.mjs import <file.txt> [--prefix acc]
  */
+import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createProfile, listProfiles, loadProfile, saveProfile, applyIpGeo, MX } from './profile.mjs';
 import { checkProxies, formatResult, importProxies, normalizeProxyLine, readProxyFile } from './proxies.mjs';
@@ -36,13 +37,13 @@ const HELP = `mxios — trình duyệt giả lập iPhone tại Mexico
   check-proxy [file.txt]
                 Kiểm tra proxy sống/chết, tốc độ, IP, thành phố.
                 Không truyền file = kiểm tra proxy của mọi profile.
-  import <file.txt>
+  import <file.txt | "proxy1" "proxy2" ...>
                 Mỗi proxy Mexico còn sống -> 1 profile mới (acc01, acc02...).
                 Bỏ qua proxy chết, proxy ngoài Mexico, proxy đã gán.
       --prefix P        tiền tố tên profile (mặc định: acc)
 
   Định dạng proxy (mỗi dòng 1 proxy, # là ghi chú):
-      host:port   host:port:user:pass   user:pass@host:port
+      host:port   host:port:user:pass   host:port@user@pass   user:pass@host:port
       http://user:pass@host:port   socks5://host:port`;
 
 const { values: v, positionals } = parseArgs({
@@ -57,6 +58,16 @@ const { values: v, positionals } = parseArgs({
 const [cmd, name] = positionals;
 
 const redact = (p) => ({ ...p, proxy: p.proxy ? { ...p.proxy, password: p.proxy.password ? '***' : undefined } : null });
+
+/** Each arg is a proxy-list file if it exists, otherwise a proxy string. */
+function proxiesFromArgs(args) {
+  const out = [];
+  for (const a of args) {
+    if (existsSync(a)) { out.push(...readProxyFile(a)); continue; }
+    try { const p = normalizeProxyLine(a); if (p) out.push(p); } catch (e) { console.warn(`⚠  ${e.message}`); }
+  }
+  return out;
+}
 
 async function syncGeo(profile) {
   if (!profile.proxy) {
@@ -110,7 +121,7 @@ async function main() {
   }
   if (cmd === 'check-proxy') {
     if (name) {
-      const list = readProxyFile(name);
+      const list = proxiesFromArgs(positionals.slice(1));
       console.log(`🔎 Kiểm tra ${list.length} proxy...`);
       const res = await checkProxies(list, { onResult: (r) => console.log(formatResult(r)) });
       const alive = res.filter((r) => r.ok);
@@ -127,8 +138,8 @@ async function main() {
     return;
   }
   if (cmd === 'import') {
-    if (!name) throw new Error('Thiếu file proxy. Ví dụ: node src/cli.mjs import proxies.txt');
-    const { created, skipped } = await importProxies(readProxyFile(name), {
+    if (!name) throw new Error('Thiếu proxy. Ví dụ: node src/cli.mjs import proxies.txt  hoặc  import "host:port@user@pass" "..."');
+    const { created, skipped } = await importProxies(proxiesFromArgs(positionals.slice(1)), {
       prefix: v.prefix, allowNonMx: v['allow-non-mx'], device: v.device, city: v.city,
     });
     console.log('');
