@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { listProfiles } from './profile.mjs';
 import { normalizeProxyLine, readProxySource } from './proxies.mjs';
 
@@ -65,6 +66,12 @@ function looksLikeProxyInput(s) {
 }
 
 async function main() {
+  // First run: proxies.txt next to start.bat is imported automatically.
+  const autoFile = fileURLToPath(new URL('../proxies.txt', import.meta.url));
+  if (!listProfiles().length && existsSync(autoFile)) {
+    console.log('📥 Tự nhập proxy từ proxies.txt ...');
+    run(['import', autoFile]);
+  }
   for (;;) {
     const profiles = listProfiles();
     console.log('\n══════ MXIOS — iPhone tại Mexico ══════');
@@ -74,7 +81,8 @@ async function main() {
       console.log(`  ${String(i + 1).padStart(2)}) ${p.name.padEnd(10)} ${p.device.padEnd(18)} ${p.city.padEnd(18)} ${proxy}`);
     });
     console.log('\n  [số] mở profile   i) nhập proxy   c) kiểm tra proxy   a) kiểm tra vân tay   q) thoát');
-    const raw = (await ask('Chọn: ')).trim();
+    const raw = (await ask('Chọn: ')).replace(/`/g, '').trim();
+    if (!raw) continue;
     const a = raw.toLowerCase();
 
     if (a === 'q') break;

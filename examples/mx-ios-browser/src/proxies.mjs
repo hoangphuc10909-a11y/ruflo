@@ -19,6 +19,7 @@ export function normalizeProxyLine(line) {
     .replace(/^[*\-•]\s+/, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/@+$/, '')
+    .replace(/`/g, '')
     .trim();
   if (!s || s.startsWith('#')) return null;
   const hostPort = /^[a-z0-9.-]+:\d{1,5}$/i;
