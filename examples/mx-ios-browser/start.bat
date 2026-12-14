@@ -2,6 +2,15 @@
 chcp 65001 >nul
 title MXIOS - iPhone Mexico
 cd /d "%~dp0"
+if not exist package.json (
+  echo.
+  echo LOI: Ban dang chay start.bat ben trong file ZIP chua giai nen.
+  echo Hay dong cua so nay, chuot phai file MXIOS-iPhone-Mexico.zip
+  echo chon "Extract All" roi mo start.bat trong thu muc vua giai nen.
+  pause
+  exit /b 1
+)
+echo Thu muc: %CD%
 
 rem ===== 1. Node.js: tu cai neu chua co =====
 where node >nul 2>nul
