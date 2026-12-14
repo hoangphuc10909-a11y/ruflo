@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { listProfiles } from './profile.mjs';
+import { normalizeProxyLine, readProxySource } from './proxies.mjs';
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
 const rl = createInterface({ input: stdin, output: stdout, terminal: stdin.isTTY });
@@ -57,6 +58,12 @@ async function askProxies() {
   return lines;
 }
 
+function looksLikeProxyInput(s) {
+  try { if (readProxySource(s)) return true; } catch (_) { return true; }
+  if (/[\\/]/.test(s) && !/^[a-z0-9]+:\/\//i.test(s)) return true; // a path that doesn't exist -> import explains
+  try { return Boolean(normalizeProxyLine(s)); } catch (_) { return false; }
+}
+
 async function main() {
   for (;;) {
     const profiles = listProfiles();
@@ -67,7 +74,8 @@ async function main() {
       console.log(`  ${String(i + 1).padStart(2)}) ${p.name.padEnd(10)} ${p.device.padEnd(18)} ${p.city.padEnd(18)} ${proxy}`);
     });
     console.log('\n  [số] mở profile   i) nhập proxy   c) kiểm tra proxy   a) kiểm tra vân tay   q) thoát');
-    const a = (await ask('Chọn: ')).trim().toLowerCase();
+    const raw = (await ask('Chọn: ')).trim();
+    const a = raw.toLowerCase();
 
     if (a === 'q') break;
     if (a === 'i') {
@@ -80,8 +88,15 @@ async function main() {
       if (p) run(['audit', p.name]);
     } else if (/^\d+$/.test(a) && profiles[Number(a) - 1]) {
       openProfile(profiles[Number(a) - 1].name);
+    } else if (looksLikeProxyInput(raw)) {
+      // A path or proxies pasted straight into "Chọn:" -> import them,
+      // including any further lines pasted in the same go.
+      const more = [];
+      while (queue.length && looksLikeProxyInput(queue[0].trim())) more.push(queue.shift().trim());
+      const items = [raw, ...more];
+      run(['import', ...items]);
     } else {
-      console.log('Lựa chọn không hợp lệ.');
+      console.log('Lựa chọn không hợp lệ. Gõ i để nhập proxy, hoặc dán đường dẫn file proxy.');
     }
   }
   rl.close();

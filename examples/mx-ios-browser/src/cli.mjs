@@ -13,7 +13,7 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createProfile, listProfiles, loadProfile, saveProfile, applyIpGeo, MX } from './profile.mjs';
-import { checkProxies, formatResult, importProxies, normalizeProxyLine, readProxyFile } from './proxies.mjs';
+import { checkProxies, formatResult, importProxies, normalizeProxyLine, readProxySource } from './proxies.mjs';
 import { launchProfile } from './engine.mjs';
 import { lookupExitIp } from './geo.mjs';
 import { runAudit } from './audit.mjs';
@@ -63,7 +63,13 @@ const redact = (p) => ({ ...p, proxy: p.proxy ? { ...p.proxy, password: p.proxy.
 function proxiesFromArgs(args) {
   const out = [];
   for (const a of args) {
-    if (existsSync(a)) { out.push(...readProxyFile(a)); continue; }
+    const fromPath = readProxySource(a);
+    if (fromPath) { out.push(...fromPath); continue; }
+    if (/[\\/]/.test(a) && !/^[a-z0-9]+:\/\//i.test(a)) {
+      console.warn(`⚠  Không tìm thấy file/thư mục: ${a}`);
+      console.warn('   Mẹo: chuột phải file proxy → "Copy as path" rồi dán vào đây.');
+      continue;
+    }
     try { const p = normalizeProxyLine(a); if (p) out.push(p); } catch (e) { console.warn(`⚠  ${e.message}`); }
   }
   return out;

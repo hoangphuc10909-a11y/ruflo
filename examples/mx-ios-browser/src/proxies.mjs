@@ -3,7 +3,8 @@
  * health-check each proxy through itself (alive, latency, exit IP, city),
  * and bulk-create one profile per live Mexican proxy.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { createProfile, listProfiles, parseProxy, applyIpGeo, saveProfile } from './profile.mjs';
 import { lookupExitIp } from './geo.mjs';
 
@@ -42,6 +43,23 @@ export function normalizeProxyLine(line) {
     return parseProxy(`http://${encodeURIComponent(user)}:${encodeURIComponent(pass.join(':'))}@${host}:${port}`);
   }
   throw new Error(`Không hiểu định dạng proxy: ${s}`);
+}
+
+/**
+ * Turns a user-typed path into proxies: a file, "proxy" meaning "proxy.txt"
+ * (Windows hides extensions), or a folder (every .txt inside). Returns null
+ * when the argument is not a path at all.
+ */
+export function readProxySource(arg) {
+  const a = String(arg).trim().replace(/^["']|["']$/g, '');
+  const target = [a, `${a}.txt`].find((p) => existsSync(p));
+  if (!target) return null;
+  if (statSync(target).isDirectory()) {
+    const files = readdirSync(target).filter((f) => /\.txt$/i.test(f));
+    if (!files.length) throw new Error(`Thư mục ${target} không có file .txt nào chứa proxy.`);
+    return files.flatMap((f) => readProxyFile(join(target, f)));
+  }
+  return readProxyFile(target);
 }
 
 export function readProxyFile(file) {
