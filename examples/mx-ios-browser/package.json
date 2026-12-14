@@ -1,0 +1,15 @@
+{
+  "name": "mx-ios-browser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Profile launcher: iOS Safari emulation + Mexico locale/timezone/geolocation + fingerprint hardening (Playwright).",
+  "type": "module",
+  "bin": { "mxios": "src/cli.mjs" },
+  "scripts": {
+    "setup": "npx playwright install webkit chromium",
+    "open": "node src/cli.mjs open",
+    "audit": "node src/cli.mjs audit"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "playwright": "^1.50.0" }
+}

@@ -1,0 +1,22 @@
+{
+  "locale": "es-MX",
+  "languages": ["es-MX", "es"],
+  "acceptLanguage": "es-MX,es;q=0.9",
+  "devices": ["iPhone 13", "iPhone 14", "iPhone 14 Pro", "iPhone 15", "iPhone 15 Pro", "iPhone 15 Pro Max", "iPhone 16", "iPhone 16 Pro"],
+  "iosUaOsToken": "18_6",
+  "safariVersions": ["26.0", "26.1", "26.2"],
+  "hardwareConcurrency": 4,
+  "webgl": { "vendor": "WebKit", "renderer": "WebKit WebGL", "unmaskedVendor": "Apple Inc.", "unmaskedRenderer": "Apple GPU" },
+  "cities": [
+    { "id": "cdmx", "name": "Ciudad de México", "lat": 19.4326, "lon": -99.1332, "tz": "America/Mexico_City", "weight": 30 },
+    { "id": "gdl", "name": "Guadalajara", "lat": 20.6597, "lon": -103.3496, "tz": "America/Mexico_City", "weight": 14 },
+    { "id": "mty", "name": "Monterrey", "lat": 25.6866, "lon": -100.3161, "tz": "America/Monterrey", "weight": 14 },
+    { "id": "pue", "name": "Puebla", "lat": 19.0414, "lon": -98.2063, "tz": "America/Mexico_City", "weight": 7 },
+    { "id": "qro", "name": "Querétaro", "lat": 20.5888, "lon": -100.3899, "tz": "America/Mexico_City", "weight": 5 },
+    { "id": "leon", "name": "León", "lat": 21.1250, "lon": -101.6860, "tz": "America/Mexico_City", "weight": 5 },
+    { "id": "mid", "name": "Mérida", "lat": 20.9674, "lon": -89.5926, "tz": "America/Merida", "weight": 5 },
+    { "id": "cun", "name": "Cancún", "lat": 21.1619, "lon": -86.8515, "tz": "America/Cancun", "weight": 5 },
+    { "id": "tij", "name": "Tijuana", "lat": 32.5149, "lon": -117.0382, "tz": "America/Tijuana", "weight": 8 },
+    { "id": "hmo", "name": "Hermosillo", "lat": 29.0729, "lon": -110.9559, "tz": "America/Hermosillo", "weight": 4 }
+  ]
+}
